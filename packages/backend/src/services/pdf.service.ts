@@ -8,6 +8,7 @@ import { buildEpcPayload } from "../utils/epc-qr";
 import { escapeMultiline, inlineAddress } from "../utils/html";
 import { localizePaymentTerms } from "../utils/payment-terms";
 import { qrToDataUri } from "../utils/qr-code";
+import { buildZatcaPayload } from "../utils/zatca-qr";
 import { type StoredTaxLine, taxByRate } from "../utils/tax-calculator";
 import { getInvoice } from "./invoice.service";
 import { listPayments } from "./payment.service";
@@ -91,6 +92,30 @@ function buildEpcQrContext(
       amount: invoice.balanceDue,
       currency: invoice.currency,
       remittance: invoice.invoice_number,
+    });
+    return { image: qrToDataUri(payload), payload };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build the ZATCA (Saudi e-invoicing) QR code: seller, VAT number, timestamp,
+ * total and VAT. Null when the feature is off or the details are invalid;
+ * printing no code is better than printing a wrong one.
+ */
+function buildZatcaQrContext(
+  settings: Record<string, string>,
+  invoice: { created_at: string; total: number; tax_total: number },
+): { image: string; payload: string } | null {
+  if (settings.pdf_zatca_qr_enabled !== "true") return null;
+  try {
+    const payload = buildZatcaPayload({
+      sellerName: settings.company_name || "",
+      vatNumber: settings.company_tax_id || "",
+      timestamp: new Date(invoice.created_at.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(invoice.created_at) ? "" : "Z")).toISOString(),
+      total: invoice.total,
+      vatTotal: invoice.tax_total,
     });
     return { image: qrToDataUri(payload), payload };
   } catch {
@@ -197,6 +222,7 @@ export function buildInvoiceContext(invoiceId: string) {
       currency,
       balanceDue,
     }),
+    zatca_qr: buildZatcaQrContext(settings, invoice),
     customer: customer
       ? {
           name: customer.name,

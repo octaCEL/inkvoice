@@ -49,6 +49,7 @@ const ALLOWED_SETTINGS = new Set([
   "public_url",
   "pdf_qr_code_enabled",
   "pdf_epc_qr_enabled",
+  "pdf_zatca_qr_enabled",
   "company_iban",
   "company_bic",
   "company_account_holder",
